@@ -10,5 +10,7 @@ export function merge(a: CellValue, b: CellValue): CellValue {
   if (cmp !== 0) {
     return cmp > 0 ? a : b;
   }
-  return a.replicaId > b.replicaId ? a : b;
+  const idA = (a.replicaId ?? '').toLowerCase();
+  const idB = (b.replicaId ?? '').toLowerCase();
+  return idA > idB ? a : b;
 }

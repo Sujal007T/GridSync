@@ -41,7 +41,9 @@ export class HybridLogicalClock {
       return this.logicalCounter > other.logicalCounter ? 1 : -1;
     }
     if (this.replicaId && other.replicaId) {
-      return this.replicaId > other.replicaId ? 1 : (this.replicaId < other.replicaId ? -1 : 0);
+      const idA = this.replicaId.toLowerCase();
+      const idB = other.replicaId.toLowerCase();
+      return idA > idB ? 1 : (idA < idB ? -1 : 0);
     } else if (this.replicaId) {
       return 1;
     } else if (other.replicaId) {

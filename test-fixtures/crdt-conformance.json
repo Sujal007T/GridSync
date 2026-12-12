@@ -1,0 +1,155 @@
+{
+  "description": "Shared cross-language CRDT LWW-Register + HLC conformance fixture used by both Java and TypeScript test suites.",
+  "cases": [
+    {
+      "name": "higher_physical_time_a_wins",
+      "a": {
+        "value": "val-a",
+        "hlc": { "physicalTime": 2000, "logicalCounter": 0, "replicaId": "11111111-1111-1111-1111-111111111111" },
+        "replicaId": "11111111-1111-1111-1111-111111111111"
+      },
+      "b": {
+        "value": "val-b",
+        "hlc": { "physicalTime": 1000, "logicalCounter": 99, "replicaId": "ffffffff-ffff-ffff-ffff-ffffffffffff" },
+        "replicaId": "ffffffff-ffff-ffff-ffff-ffffffffffff"
+      },
+      "expectedCompare": 1,
+      "expectedWinner": "a"
+    },
+    {
+      "name": "higher_physical_time_b_wins",
+      "a": {
+        "value": "val-a",
+        "hlc": { "physicalTime": 1000, "logicalCounter": 99, "replicaId": "ffffffff-ffff-ffff-ffff-ffffffffffff" },
+        "replicaId": "ffffffff-ffff-ffff-ffff-ffffffffffff"
+      },
+      "b": {
+        "value": "val-b",
+        "hlc": { "physicalTime": 2000, "logicalCounter": 0, "replicaId": "11111111-1111-1111-1111-111111111111" },
+        "replicaId": "11111111-1111-1111-1111-111111111111"
+      },
+      "expectedCompare": -1,
+      "expectedWinner": "b"
+    },
+    {
+      "name": "same_physical_higher_logical_wins",
+      "a": {
+        "value": "val-a",
+        "hlc": { "physicalTime": 1000, "logicalCounter": 3, "replicaId": "00000000-0000-0000-0000-00000000000a" },
+        "replicaId": "00000000-0000-0000-0000-00000000000a"
+      },
+      "b": {
+        "value": "val-b",
+        "hlc": { "physicalTime": 1000, "logicalCounter": 2, "replicaId": "ffffffff-ffff-ffff-ffff-ffffffffffff" },
+        "replicaId": "ffffffff-ffff-ffff-ffff-ffffffffffff"
+      },
+      "expectedCompare": 1,
+      "expectedWinner": "a"
+    },
+    {
+      "name": "same_hlc_low_vs_high_uuid_b_wins",
+      "a": {
+        "value": "loser-low-replica",
+        "hlc": { "physicalTime": 1700000000000, "logicalCounter": 5, "replicaId": "00000000-0000-0000-0000-00000000000a" },
+        "replicaId": "00000000-0000-0000-0000-00000000000a"
+      },
+      "b": {
+        "value": "winner-high-replica",
+        "hlc": { "physicalTime": 1700000000000, "logicalCounter": 5, "replicaId": "ffffffff-ffff-ffff-ffff-ffffffffffff" },
+        "replicaId": "ffffffff-ffff-ffff-ffff-ffffffffffff"
+      },
+      "expectedCompare": -1,
+      "expectedWinner": "b"
+    },
+    {
+      "name": "same_hlc_high_vs_low_uuid_a_wins",
+      "a": {
+        "value": "winner-high-replica",
+        "hlc": { "physicalTime": 1700000000000, "logicalCounter": 5, "replicaId": "ffffffff-ffff-ffff-ffff-ffffffffffff" },
+        "replicaId": "ffffffff-ffff-ffff-ffff-ffffffffffff"
+      },
+      "b": {
+        "value": "loser-low-replica",
+        "hlc": { "physicalTime": 1700000000000, "logicalCounter": 5, "replicaId": "00000000-0000-0000-0000-00000000000a" },
+        "replicaId": "00000000-0000-0000-0000-00000000000a"
+      },
+      "expectedCompare": 1,
+      "expectedWinner": "a"
+    },
+    {
+      "name": "same_hlc_signed_bit_boundary",
+      "a": {
+        "value": "boundary-low",
+        "hlc": { "physicalTime": 1700000000000, "logicalCounter": 1, "replicaId": "7fffffff-ffff-ffff-ffff-ffffffffffff" },
+        "replicaId": "7fffffff-ffff-ffff-ffff-ffffffffffff"
+      },
+      "b": {
+        "value": "boundary-high",
+        "hlc": { "physicalTime": 1700000000000, "logicalCounter": 1, "replicaId": "80000000-0000-0000-0000-000000000000" },
+        "replicaId": "80000000-0000-0000-0000-000000000000"
+      },
+      "expectedCompare": -1,
+      "expectedWinner": "b"
+    },
+    {
+      "name": "same_hlc_uppercase_f_beats_lowercase_a",
+      "a": {
+        "value": "winner-uppercase-f",
+        "hlc": { "physicalTime": 1700000000000, "logicalCounter": 2, "replicaId": "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF" },
+        "replicaId": "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"
+      },
+      "b": {
+        "value": "loser-lowercase-a",
+        "hlc": { "physicalTime": 1700000000000, "logicalCounter": 2, "replicaId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" },
+        "replicaId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+      },
+      "expectedCompare": 1,
+      "expectedWinner": "a"
+    },
+    {
+      "name": "same_hlc_lowercase_a_loses_to_uppercase_f",
+      "a": {
+        "value": "loser-lowercase-a",
+        "hlc": { "physicalTime": 1700000000000, "logicalCounter": 2, "replicaId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" },
+        "replicaId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+      },
+      "b": {
+        "value": "winner-uppercase-f",
+        "hlc": { "physicalTime": 1700000000000, "logicalCounter": 2, "replicaId": "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF" },
+        "replicaId": "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"
+      },
+      "expectedCompare": -1,
+      "expectedWinner": "b"
+    },
+    {
+      "name": "same_hlc_mixed_case_vs_canonical_lowercase_equal",
+      "a": {
+        "value": "val-mixed-case",
+        "hlc": { "physicalTime": 1700000000000, "logicalCounter": 4, "replicaId": "AbCdEf12-3456-7890-aBcD-ef1234567890" },
+        "replicaId": "AbCdEf12-3456-7890-aBcD-ef1234567890"
+      },
+      "b": {
+        "value": "val-canonical-lower",
+        "hlc": { "physicalTime": 1700000000000, "logicalCounter": 4, "replicaId": "abcdef12-3456-7890-abcd-ef1234567890" },
+        "replicaId": "abcdef12-3456-7890-abcd-ef1234567890"
+      },
+      "expectedCompare": 0,
+      "expectedWinner": "b"
+    },
+    {
+      "name": "identical_hlc_cell_replica_fallback_uppercase_normalization",
+      "a": {
+        "value": "winner-fallback-upper-e",
+        "hlc": { "physicalTime": 1700000000000, "logicalCounter": 7, "replicaId": "11111111-1111-1111-1111-111111111111" },
+        "replicaId": "EEEEEEEE-EEEE-EEEE-EEEE-EEEEEEEEEEEE"
+      },
+      "b": {
+        "value": "loser-fallback-lower-a",
+        "hlc": { "physicalTime": 1700000000000, "logicalCounter": 7, "replicaId": "11111111-1111-1111-1111-111111111111" },
+        "replicaId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+      },
+      "expectedCompare": 0,
+      "expectedWinner": "a"
+    }
+  ]
+}
