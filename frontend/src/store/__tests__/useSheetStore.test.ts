@@ -3,6 +3,7 @@ import { useSheetStore } from '../useSheetStore';
 import { HybridLogicalClock } from '../../crdt/HybridLogicalClock';
 import { v4 as uuidv4 } from 'uuid';
 import { stompClient, type Op } from '../../api/stompClient';
+import { clearPendingOps, enqueuePendingOp, getAllPendingOps } from '../../api/offlineQueue';
 
 // Mock stompClient
 vi.mock('../../api/stompClient', () => ({
@@ -130,5 +131,38 @@ describe('useSheetStore', () => {
     for (let i = 1; i < cols.length; i++) {
       expect(cols[i - 1].key < cols[i].key).toBe(true);
     }
+  });
+
+  it('evicts permanently rejected ops from IndexedDB without evicting transient errors', async () => {
+    await clearPendingOps();
+    const sheetId = uuidv4();
+    const replicaId = uuidv4();
+
+    const permanentOp: Op = {
+      sheetId,
+      opId: uuidv4(),
+      opType: 'CELL_SET',
+      payload: JSON.stringify({ rowId: 'r1', colId: 'c1', value: 'bad' }),
+      hlc: HybridLogicalClock.now(replicaId),
+    };
+    const transientOp: Op = {
+      sheetId,
+      opId: uuidv4(),
+      opType: 'CELL_SET',
+      payload: JSON.stringify({ rowId: 'r2', colId: 'c2', value: 'retry' }),
+      hlc: HybridLogicalClock.now(replicaId),
+    };
+
+    await enqueuePendingOp(permanentOp);
+    await enqueuePendingOp(transientOp);
+
+    // Permanent rejection (even without optimisticRollbacks entry, e.g. replayed after reload) must evict
+    useSheetStore.getState().handleOpError(permanentOp.opId, 'User does not have access to this sheet');
+    // Transient error must keep the op in IndexedDB for retry
+    useSheetStore.getState().handleOpError(transientOp.opId, 'Temporary broker timeout');
+
+    await new Promise(r => setTimeout(r, 20));
+    const remaining = await getAllPendingOps();
+    expect(remaining.map(o => o.opId)).toEqual([transientOp.opId]);
   });
 });

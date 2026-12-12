@@ -43,6 +43,11 @@ export const Cell: React.FC<CellProps> = ({ rowId, colId, style }) => {
 
   const handleDoubleClick = () => {
     if (historyMode) return;
+    const { sheetId, replicaId } = useSheetStore.getState();
+    if (!sheetId || !replicaId) {
+      console.warn('[Cell] Ignoring edit before sheet session is initialized.');
+      return;
+    }
     if (!isEditing) {
       setDraftEdit(cellId, cellValue?.value || "");
       setFocusedCell(cellId);
@@ -52,12 +57,18 @@ export const Cell: React.FC<CellProps> = ({ rowId, colId, style }) => {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (isEditing) {
       if (e.key === 'Enter') {
+        const { sheetId, replicaId } = useSheetStore.getState();
+        if (!sheetId || !replicaId) {
+          console.error('[Cell] Cannot commit edit: sheetId/replicaId not initialized.');
+          cancelEdit(cellId);
+          return;
+        }
         const rawOp: Op = {
-          sheetId: useSheetStore.getState().sheetId || uuidv4(),
+          sheetId,
           opId: uuidv4(),
           opType: 'CELL_SET',
           payload: JSON.stringify({ rowId, colId, value: draftEdit }),
-          hlc: HybridLogicalClock.now(useSheetStore.getState().replicaId || uuidv4())
+          hlc: HybridLogicalClock.now(replicaId)
         };
         commitEdit(cellId, rawOp);
         
@@ -72,6 +83,11 @@ export const Cell: React.FC<CellProps> = ({ rowId, colId, style }) => {
 
     if (e.key === 'Enter') {
       if (historyMode) return;
+      const { sheetId, replicaId } = useSheetStore.getState();
+      if (!sheetId || !replicaId) {
+        console.warn('[Cell] Ignoring edit before sheet session is initialized.');
+        return;
+      }
       setDraftEdit(cellId, cellValue?.value || "");
       e.preventDefault();
     } else if (e.key === 'ArrowUp') {

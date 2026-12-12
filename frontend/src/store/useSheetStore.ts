@@ -6,6 +6,17 @@ import { stompClient } from '../api/stompClient';
 import { PositionKey } from '../crdt/PositionKey';
 import { enqueuePendingOp, removePendingOp } from '../api/offlineQueue';
 
+const PERMANENT_REJECTION_PATTERNS = [
+  'User does not have access to this sheet',
+  'Payload exceeds maximum allowed size',
+  'HLC physical time exceeds maximum allowed future skew',
+  'Sheet ID mismatch in payload',
+];
+
+function isPermanentRejection(errorMessage: string): boolean {
+  return PERMANENT_REJECTION_PATTERNS.some((pattern) => errorMessage.includes(pattern));
+}
+
 export interface RowCol {
   id: string; // UUID
   key: string; // PositionKey
@@ -224,6 +235,12 @@ export const useSheetStore = create<SheetState>((set, get) => ({
   },
 
   handleOpError: (opId: string, errorMessage: string) => {
+    if (opId && opId !== 'unknown' && isPermanentRejection(errorMessage)) {
+      removePendingOp(opId).catch(err =>
+        console.error('[OfflineQueue] Failed to evict permanently rejected op:', err)
+      );
+    }
+
     set((state) => {
       const rollbackTarget = state.optimisticRollbacks[opId];
       if (!rollbackTarget) {
