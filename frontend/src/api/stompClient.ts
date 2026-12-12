@@ -93,22 +93,27 @@ class StompClientService {
   private _createAndActivate(onConnectedCallback?: () => void) {
     // Disable the library's built-in reconnect entirely — we manage it ourselves
     // with custom exponential backoff so we can integrate the catch-up flow.
-    this.client = new Client({
+    const client = new Client({
       webSocketFactory: () => new SockJS('/ws-grid'),
       connectHeaders: {
         Authorization: `Bearer ${this.token}`
       },
       debug: (str) => console.log('STOMP: ' + str),
       // Set to 0 to DISABLE the library's built-in reconnect.
-      // Our onDisconnect handler drives reconnection instead.
+      // Our onDisconnect / onWebSocketClose handlers drive reconnection instead.
       reconnectDelay: 0,
       heartbeatIncoming: 4000,
       heartbeatOutgoing: 4000,
     });
+    this.client = client;
 
-    this.client.onConnect = async (_frame) => {
+    client.onConnect = async (_frame) => {
       console.log('[STOMP] Connected, attempt was:', this.reconnectAttempt);
       this.reconnectAttempt = 0; // reset backoff on successful connect
+      if (this.reconnectTimer) {
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+      }
 
       // Subscribe to sheet broadcast
       this.client?.subscribe(`/topic/sheet/${this.sheetId}`, (message) => {
@@ -145,20 +150,29 @@ class StompClientService {
       onConnectedCallback?.();
     };
 
-    this.client.onDisconnect = () => {
-      if (!this.isIntentionalDisconnect) {
-        console.log('[STOMP] Disconnected unexpectedly, scheduling reconnect...');
-        this._scheduleReconnect(onConnectedCallback);
-      }
+    client.onDisconnect = () => {
+      this._handleUnexpectedDisconnect(client, onConnectedCallback);
     };
 
-    this.client.onStompError = (frame) => {
+    client.onWebSocketClose = () => {
+      this._handleUnexpectedDisconnect(client, onConnectedCallback);
+    };
+
+    client.onStompError = (frame) => {
       console.error('[STOMP] Broker error:', frame.headers['message'], frame.body);
       // STOMP-level errors (e.g. auth failure) are not transient — don't reconnect endlessly.
-      // The onDisconnect handler will fire afterward if needed.
+      // The onDisconnect / onWebSocketClose handler will fire afterward if needed.
     };
 
-    this.client.activate();
+    client.activate();
+  }
+
+  private _handleUnexpectedDisconnect(client: Client, onConnectedCallback?: () => void) {
+    if (this.isIntentionalDisconnect || client !== this.client || this.reconnectTimer !== null) {
+      return;
+    }
+    console.log('[STOMP] Disconnected unexpectedly, scheduling reconnect...');
+    this._scheduleReconnect(onConnectedCallback);
   }
 
   private _scheduleReconnect(onConnectedCallback?: () => void) {
@@ -169,6 +183,7 @@ class StompClientService {
     console.log(`[STOMP] Reconnect attempt ${this.reconnectAttempt} in ${delay}ms`);
 
     this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
       if (!this.isIntentionalDisconnect) {
         this._createAndActivate(onConnectedCallback);
       }
