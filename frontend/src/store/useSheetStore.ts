@@ -4,7 +4,6 @@ import { merge } from '../crdt/CrdtMerger';
 import type { Op, OpLogDto } from '../api/stompClient';
 import { stompClient } from '../api/stompClient';
 import { PositionKey } from '../crdt/PositionKey';
-import { v4 as uuidv4 } from 'uuid';
 import { enqueuePendingOp, removePendingOp } from '../api/offlineQueue';
 
 export interface RowCol {
