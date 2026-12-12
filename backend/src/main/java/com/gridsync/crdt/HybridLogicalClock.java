@@ -39,7 +39,8 @@ public record HybridLogicalClock(long physicalTime, int logicalCounter, UUID rep
         if (cmp != 0) return cmp;
         
         if (this.replicaId != null && other.replicaId != null) {
-            return this.replicaId.compareTo(other.replicaId);
+            // Lexicographic string comparison matches TypeScript's string comparison (UUID.compareTo is signed 64-bit)
+            return this.replicaId.toString().compareTo(other.replicaId.toString());
         } else if (this.replicaId != null) {
             return 1;
         } else if (other.replicaId != null) {

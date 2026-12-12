@@ -76,4 +76,23 @@ class CrdtMergerTest {
             }
         }
     }
+
+    @Test
+    void testMergeTiebreakMatchesFrontendLexicographicUuidOrder() {
+        UUID lowUuid = UUID.fromString("00000000-0000-0000-0000-00000000000a");
+        UUID highUuid = UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff");
+
+        // Case 1: tiebreak via HLC replicaId (where signed UUID.compareTo would invert the winner)
+        CellValue valLow = new CellValue("loser-low-replica", new HybridLogicalClock(1000, 5, lowUuid), lowUuid);
+        CellValue valHigh = new CellValue("winner-high-replica", new HybridLogicalClock(1000, 5, highUuid), highUuid);
+        assertEquals(valHigh, CrdtMerger.merge(valLow, valHigh));
+        assertEquals(valHigh, CrdtMerger.merge(valHigh, valLow));
+
+        // Case 2: identical HLC, tiebreak via CellValue.replicaId fallback
+        HybridLogicalClock sharedHlc = new HybridLogicalClock(1000, 5, lowUuid);
+        CellValue fallbackLow = new CellValue("loser-fallback", sharedHlc, lowUuid);
+        CellValue fallbackHigh = new CellValue("winner-fallback", sharedHlc, highUuid);
+        assertEquals(fallbackHigh, CrdtMerger.merge(fallbackLow, fallbackHigh));
+        assertEquals(fallbackHigh, CrdtMerger.merge(fallbackHigh, fallbackLow));
+    }
 }

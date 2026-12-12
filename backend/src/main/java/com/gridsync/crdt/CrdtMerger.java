@@ -8,7 +8,10 @@ public class CrdtMerger {
         if (cmp != 0) {
             return cmp > 0 ? a : b;
         }
-        // tie on identical HLC: replicaId as deterministic tiebreak
-        return a.replicaId().compareTo(b.replicaId()) > 0 ? a : b;
+        // tie on identical HLC: replicaId as deterministic tiebreak (lexicographic string order matching TS)
+        if (a.replicaId() != null && b.replicaId() != null) {
+            return a.replicaId().toString().compareTo(b.replicaId().toString()) > 0 ? a : b;
+        }
+        return a.replicaId() != null ? a : b;
     }
 }

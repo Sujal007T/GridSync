@@ -58,4 +58,16 @@ class HybridLogicalClockTest {
         assertTrue(hlc2.compareTo(hlc1) > 0);
         assertTrue(hlc3.compareTo(hlc2) > 0);
     }
+
+    @Test
+    void testCompareToUsesLexicographicUuidOrder() {
+        UUID lowUuid = UUID.fromString("00000000-0000-0000-0000-00000000000a");
+        UUID highUuid = UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        HybridLogicalClock hlcLow = new HybridLogicalClock(1000, 5, lowUuid);
+        HybridLogicalClock hlcHigh = new HybridLogicalClock(1000, 5, highUuid);
+
+        // Matches TypeScript string order ("ffffffff-..." > "00000000-..."), unlike signed UUID.compareTo()
+        assertTrue(hlcHigh.compareTo(hlcLow) > 0);
+        assertTrue(hlcLow.compareTo(hlcHigh) < 0);
+    }
 }
