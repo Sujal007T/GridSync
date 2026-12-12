@@ -18,17 +18,26 @@ function App() {
 
   useEffect(() => {
     if (import.meta.env.DEV) {
+      const controller = new AbortController();
+      let cancelled = false;
+
       // Auto-connect STOMP for development
-      fetch('/api/auth/dev-token', { method: 'POST' })
+      fetch('/api/auth/dev-token', { method: 'POST', signal: controller.signal })
         .then(res => res.json())
         .then(data => {
+          if (cancelled) return;
           const { token, sheetId, userId } = data;
           setSheetContext(sheetId, userId);
           stompClient.connect(sheetId, token, applyRemoteOp, handleOpError, applyCatchUpOps);
         })
-        .catch(err => console.error('Failed to init dev session', err));
+        .catch(err => {
+          if (cancelled || err?.name === 'AbortError') return;
+          console.error('Failed to init dev session', err);
+        });
       
       return () => {
+        cancelled = true;
+        controller.abort();
         stompClient.disconnect();
       };
     }

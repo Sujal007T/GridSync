@@ -79,6 +79,16 @@ class StompClientService {
     onCatchUp: CatchUpCallback,
     onConnectedCallback?: () => void
   ) {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.client) {
+      const prevClient = this.client;
+      this.client = null;
+      prevClient.deactivate();
+    }
+
     this.sheetId = sheetId;
     this.token = token;
     this.onMessageCb = onMessage;
@@ -91,6 +101,12 @@ class StompClientService {
   }
 
   private _createAndActivate(onConnectedCallback?: () => void) {
+    if (this.client) {
+      const prevClient = this.client;
+      this.client = null;
+      prevClient.deactivate();
+    }
+
     // Disable the library's built-in reconnect entirely — we manage it ourselves
     // with custom exponential backoff so we can integrate the catch-up flow.
     const client = new Client({
@@ -108,6 +124,10 @@ class StompClientService {
     this.client = client;
 
     client.onConnect = async (_frame) => {
+      if (client !== this.client || this.isIntentionalDisconnect) {
+        return;
+      }
+
       console.log('[STOMP] Connected, attempt was:', this.reconnectAttempt);
       this.reconnectAttempt = 0; // reset backoff on successful connect
       if (this.reconnectTimer) {
@@ -116,7 +136,7 @@ class StompClientService {
       }
 
       // Subscribe to sheet broadcast
-      this.client?.subscribe(`/topic/sheet/${this.sheetId}`, (message) => {
+      client.subscribe(`/topic/sheet/${this.sheetId}`, (message) => {
         if (message.body) {
           const op: Op = JSON.parse(message.body);
           // Track the seq if the server includes it (it currently echoes the Op object;
@@ -126,7 +146,7 @@ class StompClientService {
       });
 
       // Subscribe to user-specific error queue
-      this.client?.subscribe('/user/queue/errors', (message) => {
+      client.subscribe('/user/queue/errors', (message) => {
         if (message.body) {
           try {
             const errorPayload = JSON.parse(message.body);
