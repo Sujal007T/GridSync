@@ -18,6 +18,8 @@ export const Cell: React.FC<CellProps> = ({ rowId, colId, style }) => {
   const draftEdit = useSheetStore(state => state.draftEdits[cellId]);
   const focusedCellId = useSheetStore(state => state.focusedCellId);
   const isFocused = focusedCellId === cellId;
+  const remoteCursors = useSheetStore(state => state.presenceByCell[cellId]);
+  const primaryRemote = remoteCursors && remoteCursors.length > 0 ? remoteCursors[0] : undefined;
   // Optional: check if this specific cell has a rollback waiting (optimistic)
   const isOptimistic = useSheetStore(state => 
     Object.values(state.optimisticRollbacks).some(r => r.cellId === cellId)
@@ -132,17 +134,44 @@ export const Cell: React.FC<CellProps> = ({ rowId, colId, style }) => {
       onDoubleClick={handleDoubleClick}
       onKeyDown={handleKeyDown}
       style={{
+        position: 'relative',
         ...style,
         border: '1px solid #ddd',
         boxSizing: 'border-box',
         padding: '2px',
         backgroundColor: isOptimistic ? '#ffffe0' : '#fff',
-        outline: isFocused && !isEditing ? '2px solid #1a73e8' : 'none',
+        outline: isFocused && !isEditing
+          ? '2px solid #1a73e8'
+          : primaryRemote
+            ? `2px solid ${primaryRemote.color}`
+            : 'none',
+        outlineOffset: primaryRemote && !isFocused ? '-2px' : undefined,
         overflow: 'hidden',
         whiteSpace: 'nowrap',
         textOverflow: 'ellipsis'
       }}
     >
+      {primaryRemote && !isEditing && (
+        <span
+          data-testid={`remote-cursor-${cellId}`}
+          title={`Collaborator ${primaryRemote.userId}`}
+          style={{
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            backgroundColor: primaryRemote.color,
+            color: '#fff',
+            fontSize: '9px',
+            lineHeight: '11px',
+            padding: '0 3px',
+            borderBottomLeftRadius: '3px',
+            pointerEvents: 'none',
+            zIndex: 2,
+          }}
+        >
+          {primaryRemote.userId.slice(0, 4)}
+        </span>
+      )}
       {isEditing ? (
         <input
           ref={inputRef}

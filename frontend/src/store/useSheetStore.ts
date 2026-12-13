@@ -3,6 +3,7 @@ import type { CellValue } from '../crdt/CellValue';
 import { merge } from '../crdt/CrdtMerger';
 import type { Op, OpLogDto } from '../api/stompClient';
 import { stompClient } from '../api/stompClient';
+import type { PresenceEvent } from '../api/presence';
 import { PositionKey } from '../crdt/PositionKey';
 import { enqueuePendingOp, removePendingOp } from '../api/offlineQueue';
 
@@ -20,6 +21,32 @@ function isPermanentRejection(errorMessage: string): boolean {
 export interface RowCol {
   id: string; // UUID
   key: string; // PositionKey
+}
+
+export interface PresenceUser {
+  userId: string;
+  color: string;
+  rowId: string | null;
+  colId: string | null;
+  lastSeenAt: number;
+  ttlMs: number;
+}
+
+function buildPresenceByCell(
+  users: Record<string, PresenceUser>,
+  selfUserId: string | null
+): Record<string, PresenceUser[]> {
+  const byCell: Record<string, PresenceUser[]> = {};
+  for (const user of Object.values(users)) {
+    if (user.userId === selfUserId) continue;
+    if (!user.rowId || !user.colId) continue;
+    const cellId = `${user.rowId}:${user.colId}`;
+    if (!byCell[cellId]) {
+      byCell[cellId] = [];
+    }
+    byCell[cellId].push(user);
+  }
+  return byCell;
 }
 
 export interface SheetState {
@@ -45,6 +72,13 @@ export interface SheetState {
   historyCells: Record<string, CellValue>;
   setHistoryMode: (enabled: boolean) => void;
   setHistoryState: (timestamp: number, cells: Record<string, CellValue>) => void;
+
+  /** Ephemeral presence state indexed by userId and by `${rowId}:${colId}` (remote cursors). */
+  presenceUsers: Record<string, PresenceUser>;
+  presenceByCell: Record<string, PresenceUser[]>;
+  applyPresenceEvent: (event: PresenceEvent, receivedAt?: number) => void;
+  pruneExpiredPresence: (now?: number) => void;
+  clearPresence: () => void;
 
   setSheetContext: (sheetId: string, replicaId: string) => void;
   seedGrid: (numRows: number, numCols: number) => void;
@@ -79,8 +113,64 @@ export const useSheetStore = create<SheetState>((set, get) => ({
   historyTimestamp: null,
   historyCells: {},
 
+  presenceUsers: {},
+  presenceByCell: {},
+
   setHistoryMode: (enabled) => set({ historyMode: enabled, historyTimestamp: enabled ? get().historyTimestamp : null }),
   setHistoryState: (timestamp, cells) => set({ historyTimestamp: timestamp, historyCells: cells }),
+
+  applyPresenceEvent: (event, receivedAt) => {
+    const now = receivedAt ?? Date.now();
+    set((state) => {
+      const nextUsers = { ...state.presenceUsers };
+      if (event.type === 'LEAVE') {
+        if (!nextUsers[event.userId]) {
+          return state;
+        }
+        delete nextUsers[event.userId];
+      } else {
+        const existing = nextUsers[event.userId];
+        const rowId = event.type === 'HEARTBEAT' ? (event.rowId ?? existing?.rowId ?? null) : event.rowId;
+        const colId = event.type === 'HEARTBEAT' ? (event.colId ?? existing?.colId ?? null) : event.colId;
+        const ttlMs = (event.ttlSeconds > 0 ? event.ttlSeconds : 30) * 1000;
+        nextUsers[event.userId] = {
+          userId: event.userId,
+          color: event.color || existing?.color || '#1a73e8',
+          rowId,
+          colId,
+          lastSeenAt: now,
+          ttlMs,
+        };
+      }
+      return {
+        presenceUsers: nextUsers,
+        presenceByCell: buildPresenceByCell(nextUsers, state.replicaId),
+      };
+    });
+  },
+
+  pruneExpiredPresence: (now = Date.now()) => {
+    set((state) => {
+      let removed = false;
+      const nextUsers: Record<string, PresenceUser> = {};
+      for (const [userId, user] of Object.entries(state.presenceUsers)) {
+        if (now - user.lastSeenAt > user.ttlMs) {
+          removed = true;
+        } else {
+          nextUsers[userId] = user;
+        }
+      }
+      if (!removed) {
+        return state;
+      }
+      return {
+        presenceUsers: nextUsers,
+        presenceByCell: buildPresenceByCell(nextUsers, state.replicaId),
+      };
+    });
+  },
+
+  clearPresence: () => set({ presenceUsers: {}, presenceByCell: {} }),
 
   setSheetContext: (sheetId, replicaId) => set({ sheetId, replicaId }),
 
@@ -114,7 +204,16 @@ export const useSheetStore = create<SheetState>((set, get) => ({
     set({ rows: newRows, cols: newCols });
   },
 
-  setFocusedCell: (cellId) => set({ focusedCellId: cellId }),
+  setFocusedCell: (cellId) => {
+    set({ focusedCellId: cellId });
+    if (!get().sheetId) return;
+    if (cellId) {
+      const [rowId, colId] = cellId.split(':');
+      stompClient.sendPresenceCursor?.(rowId ?? null, colId ?? null);
+    } else {
+      stompClient.sendPresenceCursor?.(null, null);
+    }
+  },
 
   setDraftEdit: (cellId, value) => set((state) => ({
     draftEdits: { ...state.draftEdits, [cellId]: value }

@@ -21,6 +21,8 @@ public class SheetAccessInterceptor implements ChannelInterceptor {
     private final SimpMessagingTemplate messagingTemplate;
     private static final Pattern SHEET_TOPIC_PATTERN = Pattern.compile("^/topic/sheet/([0-9a-fA-F-]+)$");
     private static final Pattern SHEET_APP_PATTERN = Pattern.compile("^/app/sheet/([0-9a-fA-F-]+)/op$");
+    private static final Pattern PRESENCE_TOPIC_PATTERN = Pattern.compile("^/topic/presence/([0-9a-fA-F-]+)$");
+    private static final Pattern PRESENCE_APP_PATTERN = Pattern.compile("^/app/sheet/([0-9a-fA-F-]+)/presence$");
 
     public SheetAccessInterceptor(SheetMemberRepository sheetMemberRepository, @Lazy SimpMessagingTemplate messagingTemplate) {
         this.sheetMemberRepository = sheetMemberRepository;
@@ -62,17 +64,29 @@ public class SheetAccessInterceptor implements ChannelInterceptor {
     }
 
     private UUID extractSheetId(String destination, StompCommand cmd) {
-        Matcher matcher = StompCommand.SUBSCRIBE.equals(cmd) ? 
-            SHEET_TOPIC_PATTERN.matcher(destination) : 
-            SHEET_APP_PATTERN.matcher(destination);
-            
-        if (matcher.matches()) {
-            try {
-                return UUID.fromString(matcher.group(1));
-            } catch (IllegalArgumentException e) {
-                return null;
-            }
+        Matcher primaryMatcher = StompCommand.SUBSCRIBE.equals(cmd)
+            ? SHEET_TOPIC_PATTERN.matcher(destination)
+            : SHEET_APP_PATTERN.matcher(destination);
+
+        if (primaryMatcher.matches()) {
+            return parseUuidOrNull(primaryMatcher.group(1));
+        }
+
+        Matcher presenceMatcher = StompCommand.SUBSCRIBE.equals(cmd)
+            ? PRESENCE_TOPIC_PATTERN.matcher(destination)
+            : PRESENCE_APP_PATTERN.matcher(destination);
+
+        if (presenceMatcher.matches()) {
+            return parseUuidOrNull(presenceMatcher.group(1));
         }
         return null;
+    }
+
+    private UUID parseUuidOrNull(String value) {
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }
