@@ -1,7 +1,6 @@
 package com.gridsync.presence;
 
-import com.gridsync.security.JwtService;
-import com.gridsync.security.SheetMemberRepository;
+import com.gridsync.security.SheetMembershipGuard;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,31 +17,22 @@ import java.util.UUID;
 public class PresenceRestController {
 
     private final PresenceService presenceService;
-    private final JwtService jwtService;
-    private final SheetMemberRepository sheetMemberRepository;
+    private final SheetMembershipGuard membershipGuard;
 
     public PresenceRestController(
             PresenceService presenceService,
-            JwtService jwtService,
-            SheetMemberRepository sheetMemberRepository) {
+            SheetMembershipGuard membershipGuard) {
         this.presenceService = presenceService;
-        this.jwtService = jwtService;
-        this.sheetMemberRepository = sheetMemberRepository;
+        this.membershipGuard = membershipGuard;
     }
 
     @GetMapping("/{sheetId}/presence")
     public ResponseEntity<List<PresenceEvent>> getActivePresence(
             @PathVariable UUID sheetId,
             @RequestHeader(name = "Authorization", required = false) String authHeader) {
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        UUID userId = jwtService.validateTokenAndGetUserId(authHeader.substring(7));
-        if (userId == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        if (!sheetMemberRepository.existsBySheetIdAndUserId(sheetId, userId)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        HttpStatus rejection = membershipGuard.checkRestAccess(sheetId, authHeader);
+        if (rejection != null) {
+            return ResponseEntity.status(rejection).build();
         }
         return ResponseEntity.ok(presenceService.getActivePresence(sheetId));
     }
