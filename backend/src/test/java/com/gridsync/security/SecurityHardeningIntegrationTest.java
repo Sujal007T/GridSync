@@ -170,6 +170,46 @@ public class SecurityHardeningIntegrationTest {
         );
         assertEquals(403, wsRejected.statusCode());
         assertTrue(wsRejected.headers().firstValue("Access-Control-Allow-Origin").isEmpty());
+
+        // Actual WebSocket upgrade + STOMP CONNECT handshake directly against /ws-grid/websocket
+        String token = jwtService.generateDevToken(UUID.randomUUID());
+        WebSocketStompClient rawWsStompClient = new WebSocketStompClient(new StandardWebSocketClient());
+        rawWsStompClient.setMessageConverter(new MappingJackson2MessageConverter());
+
+        StompHeaders connectHeaders = new StompHeaders();
+        connectHeaders.add("Authorization", "Bearer " + token);
+
+        WebSocketHttpHeaders allowedWsHeaders = new WebSocketHttpHeaders();
+        allowedWsHeaders.add("Origin", allowedOrigin);
+        StompSession allowedSession = rawWsStompClient.connectAsync(
+                "ws://localhost:" + port + "/ws-grid/websocket",
+                allowedWsHeaders,
+                connectHeaders,
+                new StompSessionHandlerAdapter() {}
+        ).get(5, TimeUnit.SECONDS);
+        assertTrue(allowedSession.isConnected(), "WebSocket STOMP CONNECT from allowed origin must succeed");
+        allowedSession.disconnect();
+
+        WebSocketHttpHeaders evilWsHeaders = new WebSocketHttpHeaders();
+        evilWsHeaders.add("Origin", evilOrigin);
+        java.util.concurrent.ExecutionException wsUpgradeRejected = assertThrows(
+                java.util.concurrent.ExecutionException.class,
+                () -> rawWsStompClient.connectAsync(
+                        "ws://localhost:" + port + "/ws-grid/websocket",
+                        evilWsHeaders,
+                        connectHeaders,
+                        new StompSessionHandlerAdapter() {}
+                ).get(5, TimeUnit.SECONDS),
+                "WebSocket STOMP CONNECT handshake from disallowed origin must be rejected"
+        );
+        String rejectionMsg = String.valueOf(wsUpgradeRejected.getMessage()) + " | "
+                + (wsUpgradeRejected.getCause() != null ? String.valueOf(wsUpgradeRejected.getCause().getMessage()) : "");
+        assertTrue(
+                rejectionMsg.contains("403")
+                        || rejectionMsg.contains("Unexpected Status Code")
+                        || rejectionMsg.contains("handshake"),
+                "Expected 403 / handshake rejection, got: " + rejectionMsg
+        );
     }
 
     @Test

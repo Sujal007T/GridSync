@@ -55,6 +55,42 @@ public class AuthControllerProfileTest {
 
     @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
     @Import(TestcontainersConfiguration.class)
+    static class DefaultNoActiveProfileDisablesDevTokenTest {
+
+        @LocalServerPort
+        private int port;
+
+        @Autowired
+        private ApplicationContext context;
+
+        @Autowired
+        private SheetMemberRepository sheetMemberRepository;
+
+        @Test
+        void devTokenRejectedAndAutoMembershipBeanAbsentWhenNoProfileSet() throws Exception {
+            assertEquals(0, context.getEnvironment().getActiveProfiles().length,
+                    "No Spring profile should be active in default test configuration");
+            assertTrue(context.getBeansOfType(DevSheetMembershipProvisioner.class).isEmpty(),
+                    "DevSheetMembershipProvisioner must not be instantiated when no profile is active");
+
+            long countBefore = sheetMemberRepository.count();
+
+            HttpClient client = HttpClient.newHttpClient();
+            HttpResponse<String> response = client.send(
+                    HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auth/dev-token"))
+                            .POST(HttpRequest.BodyPublishers.noBody())
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+
+            assertEquals(403, response.statusCode(), "dev-token must fail closed with 403 when no profile is active");
+            assertEquals(countBefore, sheetMemberRepository.count(),
+                    "default/no-profile startup must never auto-create SheetMemberEntity rows");
+        }
+    }
+
+    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+    @Import(TestcontainersConfiguration.class)
     @ActiveProfiles("dev")
     static class DevProfileAllowsDevTokenTest {
 
