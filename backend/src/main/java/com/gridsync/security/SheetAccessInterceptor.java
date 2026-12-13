@@ -1,5 +1,8 @@
 package com.gridsync.security;
 
+import com.gridsync.observability.TraceContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
@@ -17,6 +20,7 @@ import java.util.regex.Pattern;
 @Component
 public class SheetAccessInterceptor implements ChannelInterceptor {
 
+    private static final Logger log = LoggerFactory.getLogger(SheetAccessInterceptor.class);
     private final SheetMemberRepository sheetMemberRepository;
     private final SimpMessagingTemplate messagingTemplate;
     private static final Pattern SHEET_TOPIC_PATTERN = Pattern.compile("^/topic/sheet/([0-9a-fA-F-]+)$");
@@ -48,7 +52,18 @@ public class SheetAccessInterceptor implements ChannelInterceptor {
                         String opIdStr = StompCommand.SEND.equals(cmd)
                                 ? StompPayloadHelper.extractOpIdOrUnknown(message)
                                 : "unknown";
-                        messagingTemplate.convertAndSendToUser(principal.getName(), "/queue/errors", java.util.Map.of("error", "User does not have access to this sheet", "opId", opIdStr));
+                        String traceId = TraceContext.currentOrGenerate();
+                        log.warn("Rejected unauthorized STOMP {} dest={} user={} opId={} traceId={}",
+                                cmd, destination, principal.getUserId(), opIdStr, traceId);
+                        messagingTemplate.convertAndSendToUser(
+                                principal.getName(),
+                                "/queue/errors",
+                                java.util.Map.of(
+                                        "error", "User does not have access to this sheet",
+                                        "opId", opIdStr,
+                                        "traceId", traceId
+                                )
+                        );
                         throw new IllegalArgumentException("User does not have access to this sheet");
                     }
                 }

@@ -1,6 +1,8 @@
 package com.gridsync.presence;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gridsync.observability.RedisTraceRelay;
+import com.gridsync.observability.TraceContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -20,8 +22,11 @@ public class PresenceRedisListener {
 
     public void receiveMessage(String message) {
         try {
-            PresenceEvent event = objectMapper.readValue(message, PresenceEvent.class);
-            messagingTemplate.convertAndSend("/topic/presence/" + event.sheetId(), event);
+            RedisTraceRelay.DecodedRelay<PresenceEvent> decoded = RedisTraceRelay.unwrap(objectMapper, message, "event", PresenceEvent.class);
+            PresenceEvent event = decoded.payload();
+            String traceId = decoded.traceId() != null ? decoded.traceId() : TraceContext.newTraceId();
+            TraceContext.withTrace(traceId, () ->
+                    messagingTemplate.convertAndSend("/topic/presence/" + event.sheetId(), event));
         } catch (Exception e) {
             log.error("Failed to process Redis presence message", e);
         }

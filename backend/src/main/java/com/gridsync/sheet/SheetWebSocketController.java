@@ -1,8 +1,11 @@
 package com.gridsync.sheet;
 
 import com.gridsync.crdt.HlcValidator;
+import com.gridsync.observability.TraceContext;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -14,6 +17,7 @@ import java.util.UUID;
 @Controller
 public class SheetWebSocketController {
 
+    private static final Logger log = LoggerFactory.getLogger(SheetWebSocketController.class);
     private final SheetService sheetService;
     private final SheetRedisPublisher redisPublisher;
     private final HlcValidator hlcValidator;
@@ -55,6 +59,12 @@ public class SheetWebSocketController {
     @org.springframework.messaging.handler.annotation.MessageExceptionHandler(OpRejectedException.class)
     @org.springframework.messaging.simp.annotation.SendToUser("/queue/errors")
     public java.util.Map<String, String> handleException(OpRejectedException exception) {
-        return java.util.Map.of("error", exception.getMessage(), "opId", exception.getOpId().toString());
+        String traceId = TraceContext.currentOrGenerate();
+        log.warn("Rejected op via validation: opId={} reason={} traceId={}", exception.getOpId(), exception.getMessage(), traceId);
+        return java.util.Map.of(
+                "error", exception.getMessage(),
+                "opId", exception.getOpId().toString(),
+                "traceId", traceId
+        );
     }
 }

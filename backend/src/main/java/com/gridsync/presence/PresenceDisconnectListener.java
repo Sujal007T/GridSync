@@ -1,5 +1,6 @@
 package com.gridsync.presence;
 
+import com.gridsync.observability.TraceContext;
 import com.gridsync.security.JwtAuthInterceptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,14 +47,22 @@ public class PresenceDisconnectListener {
     @EventListener
     public void handleSessionDisconnect(SessionDisconnectEvent event) {
         String sessionId = event.getSessionId();
-        Set<PresenceSessionRegistry.SheetUser> departed = sessionRegistry.unregisterSession(sessionId);
-        for (PresenceSessionRegistry.SheetUser su : departed) {
-            try {
-                presenceService.handleSessionDisconnect(su.sheetId(), su.userId());
-            } catch (Exception e) {
-                log.warn("Failed to broadcast presence LEAVE for sheet {} user {} on disconnect",
-                    su.sheetId(), su.userId(), e);
+        StompHeaderAccessor accessor = StompHeaderAccessor.wrap(event.getMessage());
+        Object rawTrace = accessor.getSessionAttributes() != null
+                ? accessor.getSessionAttributes().get(TraceContext.TRACE_ID)
+                : null;
+        String traceId = (rawTrace instanceof String s && !s.isBlank()) ? s : TraceContext.currentOrGenerate();
+
+        TraceContext.withTrace(traceId, () -> {
+            Set<PresenceSessionRegistry.SheetUser> departed = sessionRegistry.unregisterSession(sessionId);
+            for (PresenceSessionRegistry.SheetUser su : departed) {
+                try {
+                    presenceService.handleSessionDisconnect(su.sheetId(), su.userId());
+                } catch (Exception e) {
+                    log.warn("Failed to broadcast presence LEAVE for sheet {} user {} on disconnect",
+                        su.sheetId(), su.userId(), e);
+                }
             }
-        }
+        });
     }
 }

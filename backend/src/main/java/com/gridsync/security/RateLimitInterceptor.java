@@ -1,5 +1,6 @@
 package com.gridsync.security;
 
+import com.gridsync.observability.TraceContext;
 import io.github.bucket4j.Bucket;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -97,7 +98,8 @@ public class RateLimitInterceptor implements ChannelInterceptor {
                         "/queue/errors",
                         Map.of(
                                 "error", "Rate limit exceeded on " + channelLabel + " channel",
-                                "opId", opIdStr
+                                "opId", opIdStr,
+                                "traceId", TraceContext.currentOrGenerate()
                         )
                 );
             }
