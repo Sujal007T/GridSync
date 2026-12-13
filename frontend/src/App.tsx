@@ -3,6 +3,8 @@ import { useSheetStore } from './store/useSheetStore';
 import { HandRolledGrid } from './components/HandRolledGrid';
 import { ReactWindowGrid } from './components/ReactWindowGrid';
 import { HistoryPanel } from './components/HistoryPanel';
+import { PresenceBar } from './components/PresenceBar';
+import { PRESENCE_SWEEP_MS } from './api/presence';
 import { stompClient } from './api/stompClient';
 import './App.css';
 
@@ -12,6 +14,9 @@ function App() {
   const applyRemoteOp = useSheetStore(state => state.applyRemoteOp);
   const handleOpError = useSheetStore(state => state.handleOpError);
   const applyCatchUpOps = useSheetStore(state => state.applyCatchUpOps);
+  const applyPresenceEvent = useSheetStore(state => state.applyPresenceEvent);
+  const pruneExpiredPresence = useSheetStore(state => state.pruneExpiredPresence);
+  const clearPresence = useSheetStore(state => state.clearPresence);
   const rows = useSheetStore(state => state.rows);
   const error = useSheetStore(state => state.error);
   const [useReactWindow, setUseReactWindow] = useState(false);
@@ -20,6 +25,13 @@ function App() {
     if (import.meta.env.DEV) {
       const controller = new AbortController();
       let cancelled = false;
+      const sweepTimer = window.setInterval(() => {
+        pruneExpiredPresence();
+      }, PRESENCE_SWEEP_MS);
+      const handleBeforeUnload = () => {
+        stompClient.disconnect();
+      };
+      window.addEventListener('beforeunload', handleBeforeUnload);
 
       // Auto-connect STOMP for development
       fetch('/api/auth/dev-token', { method: 'POST', signal: controller.signal })
@@ -28,7 +40,15 @@ function App() {
           if (cancelled) return;
           const { token, sheetId, userId } = data;
           setSheetContext(sheetId, userId);
-          stompClient.connect(sheetId, token, applyRemoteOp, handleOpError, applyCatchUpOps);
+          stompClient.connect(
+            sheetId,
+            token,
+            applyRemoteOp,
+            handleOpError,
+            applyCatchUpOps,
+            undefined,
+            applyPresenceEvent
+          );
         })
         .catch(err => {
           if (cancelled || err?.name === 'AbortError') return;
@@ -38,6 +58,9 @@ function App() {
       return () => {
         cancelled = true;
         controller.abort();
+        window.clearInterval(sweepTimer);
+        window.removeEventListener('beforeunload', handleBeforeUnload);
+        clearPresence();
         stompClient.disconnect();
       };
     }
@@ -66,6 +89,8 @@ function App() {
           />
           Use react-window
         </label>
+
+        <PresenceBar />
         
         {error && (
           <span style={{ color: 'red', fontWeight: 'bold' }}>

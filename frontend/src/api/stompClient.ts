@@ -9,6 +9,14 @@ import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { HybridLogicalClock } from '../crdt/HybridLogicalClock';
 import { getAllPendingOps } from './offlineQueue';
+import {
+  createCursorThrottler,
+  fetchActivePresence,
+  PRESENCE_HEARTBEAT_MS,
+  type CursorThrottler,
+  type PresenceEvent,
+  type PresenceUpdate
+} from './presence';
 
 export interface Op {
   sheetId: string;
@@ -32,6 +40,7 @@ export interface OpLogDto {
 export type MessageCallback = (op: Op) => void;
 export type ErrorCallback = (opId: string, errorMsg: string) => void;
 export type CatchUpCallback = (ops: OpLogDto[]) => void;
+export type PresenceCallback = (event: PresenceEvent) => void;
 
 // ─── Backoff configuration ────────────────────────────────────────────────────
 const BACKOFF_BASE_MS = 1_000;          // 1 second base
@@ -63,13 +72,22 @@ class StompClientService {
   private onMessageCb: MessageCallback | null = null;
   private onErrorCb: ErrorCallback | null = null;
   private onCatchUpCb: CatchUpCallback | null = null;
+  private onPresenceCb: PresenceCallback | null = null;
 
   /** Last seq the client has successfully processed. Updated on every received broadcast. */
   lastSeenSeq: number = 0;
 
   private reconnectAttempt = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private presenceHeartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private cursorThrottler: CursorThrottler;
   private isIntentionalDisconnect = false;
+
+  constructor() {
+    this.cursorThrottler = createCursorThrottler((rowId, colId) => {
+      this._publishPresence({ type: 'CURSOR', rowId, colId });
+    });
+  }
 
   connect(
     sheetId: string,
@@ -77,8 +95,10 @@ class StompClientService {
     onMessage: MessageCallback,
     onError: ErrorCallback,
     onCatchUp: CatchUpCallback,
-    onConnectedCallback?: () => void
+    onConnectedCallback?: () => void,
+    onPresence?: PresenceCallback
   ) {
+    this._stopPresenceTimers();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -94,6 +114,7 @@ class StompClientService {
     this.onMessageCb = onMessage;
     this.onErrorCb = onError;
     this.onCatchUpCb = onCatchUp;
+    this.onPresenceCb = onPresence ?? null;
     this.isIntentionalDisconnect = false;
     this.reconnectAttempt = 0;
 
@@ -157,6 +178,21 @@ class StompClientService {
         }
       });
 
+      // Subscribe to isolated ephemeral presence channel
+      client.subscribe(`/topic/presence/${this.sheetId}`, (message) => {
+        if (message.body) {
+          try {
+            const presenceEvent: PresenceEvent = JSON.parse(message.body);
+            this.onPresenceCb?.(presenceEvent);
+          } catch (e) {
+            console.error('[STOMP] Failed to parse presence payload', e);
+          }
+        }
+      });
+
+      // Bootstrap active presence from Redis TTL keys & announce JOIN + start heartbeat
+      await this._bootstrapAndStartPresence();
+
       // ─── Reconnect flow ───────────────────────────────────────────────────
       // Step 1: Fetch ops missed while offline from the catch-up REST endpoint.
       await this._fetchCatchUpOps();
@@ -191,6 +227,7 @@ class StompClientService {
     if (this.isIntentionalDisconnect || client !== this.client || this.reconnectTimer !== null) {
       return;
     }
+    this._stopPresenceTimers();
     console.log('[STOMP] Disconnected unexpectedly, scheduling reconnect...');
     this._scheduleReconnect(onConnectedCallback);
   }
@@ -249,13 +286,51 @@ class StompClientService {
 
   disconnect() {
     this.isIntentionalDisconnect = true;
+    this._stopPresenceTimers();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
     if (this.client) {
+      if (this.client.connected && this.sheetId) {
+        this._publishPresence({ type: 'LEAVE', rowId: null, colId: null });
+      }
       this.client.deactivate();
       this.client = null;
+    }
+  }
+
+  sendPresenceCursor(rowId: string | null, colId: string | null) {
+    if (!this.client || !this.client.connected || !this.sheetId) return;
+    this.cursorThrottler.schedule(rowId, colId);
+  }
+
+  private async _bootstrapAndStartPresence() {
+    if (!this.sheetId || !this.token) return;
+    const existing = await fetchActivePresence(this.sheetId, this.token);
+    for (const evt of existing) {
+      this.onPresenceCb?.(evt);
+    }
+    this._publishPresence({ type: 'JOIN', rowId: null, colId: null });
+    this._stopPresenceTimers();
+    this.presenceHeartbeatTimer = setInterval(() => {
+      this._publishPresence({ type: 'HEARTBEAT', rowId: null, colId: null });
+    }, PRESENCE_HEARTBEAT_MS);
+  }
+
+  private _publishPresence(update: PresenceUpdate) {
+    if (!this.client || !this.client.connected || !this.sheetId) return;
+    this.client.publish({
+      destination: `/app/sheet/${this.sheetId}/presence`,
+      body: JSON.stringify(update)
+    });
+  }
+
+  private _stopPresenceTimers() {
+    this.cursorThrottler.cancel();
+    if (this.presenceHeartbeatTimer !== null) {
+      clearInterval(this.presenceHeartbeatTimer);
+      this.presenceHeartbeatTimer = null;
     }
   }
 
