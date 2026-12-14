@@ -72,23 +72,37 @@ function App() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', width: '100vw', boxSizing: 'border-box', position: 'relative' }}>
-      <header style={{ padding: '10px', background: '#f5f5f5', borderBottom: '1px solid #ddd', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '15px' }}>
+      <header style={{ padding: '10px', background: '#f5f5f5', color: '#1f2937', borderBottom: '1px solid #ddd', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '15px' }}>
         <h1 style={{ margin: 0, fontSize: '1.2rem' }}>GridSync</h1>
         
         {import.meta.env.DEV && (
-          <button onClick={handleSeed} style={{ padding: '5px 10px', background: '#1a73e8', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
-            [DEV] Seed 10k Rows
-          </button>
+          <div
+            data-testid="dev-tools-bar"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '3px 8px',
+              borderRadius: '6px',
+              border: '1px dashed #999',
+              background: '#eef3fc',
+              fontSize: '0.85em',
+            }}
+          >
+            <span style={{ fontWeight: 700, color: '#1a73e8' }}>DEV TOOLS</span>
+            <button onClick={handleSeed} style={{ padding: '4px 9px', background: '#1a73e8', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
+              [DEV] Seed 10k Rows
+            </button>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '5px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={useReactWindow}
+                onChange={(e) => setUseReactWindow(e.target.checked)}
+              />
+              [DEV] Use react-window
+            </label>
+          </div>
         )}
-
-        <label style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          <input 
-            type="checkbox" 
-            checked={useReactWindow} 
-            onChange={(e) => setUseReactWindow(e.target.checked)} 
-          />
-          Use react-window
-        </label>
 
         <PresenceBar />
         
@@ -101,17 +115,27 @@ function App() {
       
       <main style={{ flexGrow: 1, overflow: 'hidden', position: 'relative' }}>
         <HistoryPanel />
-        <React.Profiler id="GridProfiler" onRender={(_id, phase, actualDuration) => {
-          console.log(`[PROFILER] ${useReactWindow ? 'ReactWindow' : 'HandRolled'} ${phase} duration: ${actualDuration.toFixed(2)}ms`);
-        }}>
-          {rows.length === 0 ? (
+        {import.meta.env.DEV ? (
+          <React.Profiler id="GridProfiler" onRender={(_id, phase, actualDuration) => {
+            console.log(`[PROFILER] ${useReactWindow ? 'ReactWindow' : 'HandRolled'} ${phase} duration: ${actualDuration.toFixed(2)}ms`);
+          }}>
+            {rows.length === 0 ? (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
+                <p>No data. Click [DEV] Seed 10k Rows to generate.</p>
+              </div>
+            ) : (
+              useReactWindow ? <ReactWindowGrid /> : <HandRolledGrid />
+            )}
+          </React.Profiler>
+        ) : (
+          rows.length === 0 ? (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
-              <p>No data. Click Seed to generate.</p>
+              <p>No sheet data loaded.</p>
             </div>
           ) : (
             useReactWindow ? <ReactWindowGrid /> : <HandRolledGrid />
-          )}
-        </React.Profiler>
+          )
+        )}
       </main>
     </div>
   );
