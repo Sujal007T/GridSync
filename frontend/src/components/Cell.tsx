@@ -185,6 +185,8 @@ export const Cell: React.FC<CellProps> = ({ rowId, colId, style }) => {
             border: 'none',
             outline: 'none',
             boxSizing: 'border-box',
+            backgroundColor: '#fff',
+            color: '#111827',
             fontFamily: 'inherit',
             fontSize: 'inherit'
           }}

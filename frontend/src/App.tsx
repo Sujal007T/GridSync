@@ -71,9 +71,9 @@ function App() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', width: '100vw', boxSizing: 'border-box', position: 'relative' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', width: '100%', boxSizing: 'border-box', position: 'relative' }}>
       <header style={{ padding: '10px', background: '#f5f5f5', color: '#1f2937', borderBottom: '1px solid #ddd', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '15px' }}>
-        <h1 style={{ margin: 0, fontSize: '1.2rem' }}>GridSync</h1>
+        <h1 style={{ margin: 0, fontSize: '1.2rem', color: '#111827' }}>GridSync</h1>
         
         {import.meta.env.DEV && (
           <div
