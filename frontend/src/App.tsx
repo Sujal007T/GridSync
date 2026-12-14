@@ -74,8 +74,8 @@ function App() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', width: '100%', boxSizing: 'border-box', position: 'relative' }}>
-      <header style={{ padding: '10px', background: '#f5f5f5', color: '#1f2937', borderBottom: '1px solid #ddd', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '15px' }}>
-        <h1 style={{ margin: 0, fontSize: '1.2rem', color: '#111827' }}>GridSync</h1>
+      <header style={{ padding: '7px 14px', background: '#ffffff', color: '#1f2937', borderBottom: '1px solid #e1e3e6', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <h1 style={{ margin: 0, fontSize: '15px', fontWeight: 600, letterSpacing: '-0.01em', color: '#111827' }}>GridSync</h1>
         
         {import.meta.env.DEV && (
           <div
@@ -83,19 +83,19 @@ function App() {
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '10px',
-              padding: '3px 8px',
+              gap: '8px',
+              padding: '2px 8px',
               borderRadius: '6px',
-              border: '1px dashed #999',
-              background: '#eef3fc',
-              fontSize: '0.85em',
+              border: '1px dashed #cbd5e1',
+              background: '#f8fafc',
+              fontSize: '12px',
             }}
           >
-            <span style={{ fontWeight: 700, color: '#1a73e8' }}>DEV TOOLS</span>
-            <button onClick={handleSeed} style={{ padding: '4px 9px', background: '#1a73e8', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
+            <span style={{ fontWeight: 700, color: '#1a73e8', fontSize: '11px' }}>DEV TOOLS</span>
+            <button onClick={handleSeed} style={{ padding: '3px 8px', background: '#1a73e8', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 500 }}>
               [DEV] Seed 10k Rows
             </button>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '5px', cursor: 'pointer' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer', fontSize: '11.5px' }}>
               <input
                 type="checkbox"
                 checked={useReactWindow}

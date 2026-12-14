@@ -125,17 +125,22 @@ export const Cell: React.FC<CellProps> = ({ rowId, colId, style }) => {
       style={{
         position: 'relative',
         ...style,
-        border: '1px solid #ddd',
+        border: 'none',
+        borderRight: '1px solid #e1e3e6',
+        borderBottom: '1px solid #e1e3e6',
         boxSizing: 'border-box',
-        padding: '2px',
+        padding: '2px 5px',
+        fontSize: '12.5px',
+        lineHeight: '20px',
         backgroundColor: isOptimistic ? '#ffffe0' : '#fff',
-        color: '#111827',
-        outline: isFocused && !isEditing
+        color: '#1f2937',
+        outline: isFocused
           ? '2px solid #1a73e8'
           : primaryRemote
             ? `2px solid ${primaryRemote.color}`
             : 'none',
-        outlineOffset: primaryRemote && !isFocused ? '-2px' : undefined,
+        outlineOffset: isFocused || primaryRemote ? '-2px' : undefined,
+        zIndex: isFocused ? 3 : primaryRemote ? 2 : undefined,
         overflow: 'hidden',
         whiteSpace: 'nowrap',
         textOverflow: 'ellipsis'

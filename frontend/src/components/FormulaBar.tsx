@@ -62,27 +62,29 @@ export const FormulaBar: React.FC = () => {
       style={{
         display: 'flex',
         alignItems: 'center',
-        height: '32px',
+        height: '29px',
         padding: '0 10px',
         gap: '8px',
         backgroundColor: '#ffffff',
-        borderBottom: '1px solid #cbd5e1',
+        borderBottom: '1px solid #dadce0',
+        boxShadow: '0 1px 2px rgba(60, 64, 67, 0.06)',
         flexShrink: 0,
         boxSizing: 'border-box',
+        zIndex: 2,
       }}
     >
       <div
         data-testid="formula-cell-ref"
         aria-label="Selected cell reference"
         style={{
-          minWidth: '64px',
-          height: '22px',
-          lineHeight: '22px',
-          padding: '0 8px',
-          border: '1px solid #d1d5db',
-          borderRadius: '4px',
-          backgroundColor: '#f8fafc',
-          color: '#111827',
+          minWidth: '56px',
+          height: '21px',
+          lineHeight: '21px',
+          padding: '0 6px',
+          border: '1px solid transparent',
+          borderRadius: '3px',
+          backgroundColor: '#ffffff',
+          color: '#1f2937',
           fontSize: '12px',
           fontWeight: 600,
           textAlign: 'center',
@@ -93,13 +95,24 @@ export const FormulaBar: React.FC = () => {
       </div>
 
       <span
+        data-testid="formula-bar-divider"
         aria-hidden="true"
         style={{
-          color: '#64748b',
+          width: '1px',
+          height: '18px',
+          backgroundColor: '#dadce0',
+          flexShrink: 0,
+        }}
+      />
+
+      <span
+        aria-hidden="true"
+        style={{
+          color: '#5f6368',
           fontStyle: 'italic',
           fontFamily: 'Georgia, serif',
           fontSize: '13px',
-          fontWeight: 600,
+          fontWeight: 500,
           userSelect: 'none',
         }}
       >
@@ -121,13 +134,14 @@ export const FormulaBar: React.FC = () => {
         onKeyDown={handleKeyDown}
         style={{
           flexGrow: 1,
-          height: '24px',
-          padding: '0 8px',
-          border: '1px solid #d1d5db',
-          borderRadius: '4px',
-          backgroundColor: isDisabled ? '#f8fafc' : '#ffffff',
-          color: '#111827',
-          fontSize: '13px',
+          height: '22px',
+          padding: '0 6px',
+          border: '1px solid transparent',
+          borderRadius: '3px',
+          backgroundColor: isDisabled ? '#f8f9fa' : '#ffffff',
+          color: '#1f2937',
+          fontFamily: 'inherit',
+          fontSize: '12.5px',
           outline: 'none',
           boxSizing: 'border-box',
         }}
