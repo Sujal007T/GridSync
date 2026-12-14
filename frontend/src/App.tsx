@@ -4,6 +4,8 @@ import { HandRolledGrid } from './components/HandRolledGrid';
 import { ReactWindowGrid } from './components/ReactWindowGrid';
 import { HistoryPanel } from './components/HistoryPanel';
 import { PresenceBar } from './components/PresenceBar';
+import { Toolbar } from './components/Toolbar';
+import { FormulaBar } from './components/FormulaBar';
 import { PRESENCE_SWEEP_MS } from './api/presence';
 import { stompClient } from './api/stompClient';
 import './App.css';
@@ -112,6 +114,9 @@ function App() {
           </span>
         )}
       </header>
+
+      <Toolbar />
+      <FormulaBar />
       
       <main style={{ flexGrow: 1, overflow: 'hidden', position: 'relative' }}>
         <HistoryPanel />

@@ -1,8 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useSheetStore } from '../store/useSheetStore';
-import type { Op } from '../api/stompClient';
-import { HybridLogicalClock } from '../crdt/HybridLogicalClock';
-import { v4 as uuidv4 } from 'uuid';
+import { commitCellDraft } from '../utils/cellCommit';
 
 interface CellProps {
   rowId: string;
@@ -25,7 +23,7 @@ export const Cell: React.FC<CellProps> = ({ rowId, colId, style }) => {
     Object.values(state.optimisticRollbacks).some(r => r.cellId === cellId)
   );
 
-  const { setFocusedCell, setDraftEdit, cancelEdit, commitEdit } = useSheetStore.getState();
+  const { setFocusedCell, setDraftEdit, cancelEdit } = useSheetStore.getState();
   
   const isEditing = draftEdit !== undefined && !historyMode;
   
@@ -33,8 +31,12 @@ export const Cell: React.FC<CellProps> = ({ rowId, colId, style }) => {
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Restore focus if this cell is currently the focused one in the store
+  // (skip stealing focus if the user is actively typing inside the Formula Bar)
   useEffect(() => {
     if (isFocused) {
+      if (document.activeElement?.closest('[data-formula-bar="true"]')) {
+        return;
+      }
       if (isEditing && inputRef.current) {
         inputRef.current.focus();
       } else if (cellRef.current) {
@@ -59,21 +61,8 @@ export const Cell: React.FC<CellProps> = ({ rowId, colId, style }) => {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (isEditing) {
       if (e.key === 'Enter') {
-        const { sheetId, replicaId } = useSheetStore.getState();
-        if (!sheetId || !replicaId) {
-          console.error('[Cell] Cannot commit edit: sheetId/replicaId not initialized.');
-          cancelEdit(cellId);
-          return;
-        }
-        const rawOp: Op = {
-          sheetId,
-          opId: uuidv4(),
-          opType: 'CELL_SET',
-          payload: JSON.stringify({ rowId, colId, value: draftEdit }),
-          hlc: HybridLogicalClock.now(replicaId)
-        };
-        commitEdit(cellId, rawOp);
-        
+        commitCellDraft(cellId);
+
         // Move focus down after enter (optional, typical spreadsheet behavior)
         moveFocus(1, 0);
       } else if (e.key === 'Escape') {
