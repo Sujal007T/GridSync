@@ -139,12 +139,12 @@ export const ReactWindowGrid: React.FC = () => {
           height: COL_HEADER_HEIGHT,
           lineHeight: `${COL_HEADER_HEIGHT}px`,
           textAlign: 'center',
-          fontSize: '12px',
-          fontWeight: isClicked || isActive ? 700 : 600,
-          backgroundColor: isClicked ? '#dbeafe' : isActive ? '#e2e8f0' : '#f1f5f9',
-          color: isClicked ? '#1d4ed8' : '#334155',
-          borderRight: '1px solid #cbd5e1',
-          borderBottom: '1px solid #cbd5e1',
+          fontSize: '11.5px',
+          fontWeight: isClicked || isActive ? 700 : 500,
+          backgroundColor: isClicked ? '#dbeafe' : isActive ? '#e6f4ea' : '#f8f9fa',
+          color: isClicked ? '#1d4ed8' : isActive ? '#137333' : '#444746',
+          borderRight: '1px solid #dadce0',
+          borderBottom: '1px solid #dadce0',
           boxSizing: 'border-box',
           userSelect: 'none',
           cursor: 'pointer',
@@ -178,10 +178,10 @@ export const ReactWindowGrid: React.FC = () => {
           textAlign: 'center',
           fontSize: '11px',
           fontWeight: isClicked || isActive ? 700 : 500,
-          backgroundColor: isClicked ? '#dbeafe' : isActive ? '#e2e8f0' : '#f1f5f9',
-          color: isClicked ? '#1d4ed8' : '#475569',
-          borderRight: '1px solid #cbd5e1',
-          borderBottom: '1px solid #cbd5e1',
+          backgroundColor: isClicked ? '#dbeafe' : isActive ? '#e6f4ea' : '#f8f9fa',
+          color: isClicked ? '#1d4ed8' : isActive ? '#137333' : '#5f6368',
+          borderRight: '1px solid #dadce0',
+          borderBottom: '1px solid #dadce0',
           boxSizing: 'border-box',
           userSelect: 'none',
           cursor: 'pointer',
@@ -218,9 +218,9 @@ export const ReactWindowGrid: React.FC = () => {
             width: ROW_HEADER_WIDTH,
             height: COL_HEADER_HEIGHT,
             flexShrink: 0,
-            backgroundColor: '#f1f5f9',
-            borderRight: '1px solid #cbd5e1',
-            borderBottom: '1px solid #cbd5e1',
+            backgroundColor: '#f8f9fa',
+            borderRight: '1px solid #dadce0',
+            borderBottom: '1px solid #dadce0',
             boxSizing: 'border-box',
           }}
         />
@@ -231,7 +231,7 @@ export const ReactWindowGrid: React.FC = () => {
             height: COL_HEADER_HEIGHT,
             overflow: 'hidden',
             position: 'relative',
-            backgroundColor: '#f1f5f9',
+            backgroundColor: '#f8f9fa',
           }}
         >
           <div
@@ -257,7 +257,7 @@ export const ReactWindowGrid: React.FC = () => {
             flexShrink: 0,
             overflow: 'hidden',
             position: 'relative',
-            backgroundColor: '#f1f5f9',
+            backgroundColor: '#f8f9fa',
           }}
         >
           <div

@@ -3,49 +3,164 @@ import { useSheetStore } from '../store/useSheetStore';
 
 interface PlaceholderAction {
   id: string;
-  label: string;
   title: string;
-  textStyle?: React.CSSProperties;
+  icon: React.ReactNode;
 }
 
+const iconProps = {
+  width: 15,
+  height: 15,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+  'aria-hidden': true,
+};
+
 /**
- * UI-2 Toolbar Shell:
+ * UI-2 / UI-3 Toolbar Shell:
  * - LEFT / FORMATTING BUTTONS: ALL formatting and undo/redo buttons in `PLACEHOLDER_GROUPS`
  *   are UI-only placeholders (explicit no-ops) until cell-level formatting metadata is
  *   modeled in the backend in a later phase. None mutate cells or emit CRDT ops.
  * - RIGHT BUTTON ("View History" / "Exit History"): REAL functional control wired directly
- *   to `useSheetStore.historyMode` / `setHistoryMode` (relocated out of the grid overlay so it
- *   never floats over sticky column/row headers).
+ *   to `useSheetStore.historyMode` / `setHistoryMode`.
  */
 const PLACEHOLDER_GROUPS: PlaceholderAction[][] = [
   [
     // Placeholder (no-op): client undo/redo not implemented
-    { id: 'undo', label: '↶', title: 'Undo (placeholder — not yet wired)' },
+    {
+      id: 'undo',
+      title: 'Undo (placeholder — not yet wired)',
+      icon: (
+        <svg {...iconProps}>
+          <path d="M9 14 4 9l5-5" />
+          <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
+        </svg>
+      ),
+    },
     // Placeholder (no-op): client redo not implemented
-    { id: 'redo', label: '↷', title: 'Redo (placeholder — not yet wired)' },
+    {
+      id: 'redo',
+      title: 'Redo (placeholder — not yet wired)',
+      icon: (
+        <svg {...iconProps}>
+          <path d="m15 14 5-5-5-5" />
+          <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13" />
+        </svg>
+      ),
+    },
   ],
   [
     // Placeholder (no-op): formatting data model does not exist yet
-    { id: 'bold', label: 'B', title: 'Bold (placeholder — formatting not persisted yet)', textStyle: { fontWeight: 700 } },
-    { id: 'italic', label: 'I', title: 'Italic (placeholder — formatting not persisted yet)', textStyle: { fontStyle: 'italic', fontFamily: 'Georgia, serif' } },
-    { id: 'underline', label: 'U', title: 'Underline (placeholder — formatting not persisted yet)', textStyle: { textDecoration: 'underline' } },
-    { id: 'strike', label: 'S', title: 'Strikethrough (placeholder — formatting not persisted yet)', textStyle: { textDecoration: 'line-through' } },
+    {
+      id: 'bold',
+      title: 'Bold (placeholder — formatting not persisted yet)',
+      icon: (
+        <svg {...iconProps} strokeWidth={2.3}>
+          <path d="M6 4h8a4 4 0 0 1 0 8H6z" />
+          <path d="M6 12h9a4 4 0 0 1 0 8H6z" />
+        </svg>
+      ),
+    },
+    {
+      id: 'italic',
+      title: 'Italic (placeholder — formatting not persisted yet)',
+      icon: (
+        <svg {...iconProps}>
+          <line x1="19" y1="4" x2="10" y2="4" />
+          <line x1="14" y1="20" x2="5" y2="20" />
+          <line x1="15" y1="4" x2="9" y2="20" />
+        </svg>
+      ),
+    },
+    {
+      id: 'underline',
+      title: 'Underline (placeholder — formatting not persisted yet)',
+      icon: (
+        <svg {...iconProps}>
+          <path d="M6 4v6a6 6 0 0 0 12 0V4" />
+          <line x1="4" y1="20" x2="20" y2="20" />
+        </svg>
+      ),
+    },
+    {
+      id: 'strike',
+      title: 'Strikethrough (placeholder — formatting not persisted yet)',
+      icon: (
+        <svg {...iconProps}>
+          <path d="M16 4H9a3 3 0 0 0-2.83 4" />
+          <path d="M14 12a4 4 0 0 1 0 8H6" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+        </svg>
+      ),
+    },
   ],
   [
     // Placeholder (no-op): alignment metadata not implemented yet
-    { id: 'align-left', label: '≡L', title: 'Align left (placeholder — not yet wired)' },
-    { id: 'align-center', label: '≡C', title: 'Align center (placeholder — not yet wired)' },
-    { id: 'align-right', label: '≡R', title: 'Align right (placeholder — not yet wired)' },
+    {
+      id: 'align-left',
+      title: 'Align left (placeholder — not yet wired)',
+      icon: (
+        <svg {...iconProps}>
+          <line x1="21" y1="6" x2="3" y2="6" />
+          <line x1="15" y1="12" x2="3" y2="12" />
+          <line x1="17" y1="18" x2="3" y2="18" />
+        </svg>
+      ),
+    },
+    {
+      id: 'align-center',
+      title: 'Align center (placeholder — not yet wired)',
+      icon: (
+        <svg {...iconProps}>
+          <line x1="21" y1="6" x2="3" y2="6" />
+          <line x1="17" y1="12" x2="7" y2="12" />
+          <line x1="19" y1="18" x2="5" y2="18" />
+        </svg>
+      ),
+    },
+    {
+      id: 'align-right',
+      title: 'Align right (placeholder — not yet wired)',
+      icon: (
+        <svg {...iconProps}>
+          <line x1="21" y1="6" x2="3" y2="6" />
+          <line x1="21" y1="12" x2="9" y2="12" />
+          <line x1="21" y1="18" x2="7" y2="18" />
+        </svg>
+      ),
+    },
   ],
   [
     // Placeholder (no-op): number/currency formatting not implemented yet
-    { id: 'currency', label: '$', title: 'Currency format (placeholder — not yet wired)' },
-    { id: 'percent', label: '%', title: 'Percent format (placeholder — not yet wired)' },
+    {
+      id: 'currency',
+      title: 'Currency format (placeholder — not yet wired)',
+      icon: (
+        <svg {...iconProps}>
+          <line x1="12" y1="2" x2="12" y2="22" />
+          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+        </svg>
+      ),
+    },
+    {
+      id: 'percent',
+      title: 'Percent format (placeholder — not yet wired)',
+      icon: (
+        <svg {...iconProps}>
+          <line x1="19" y1="5" x2="5" y2="19" />
+          <circle cx="6.5" cy="6.5" r="2.5" />
+          <circle cx="17.5" cy="17.5" r="2.5" />
+        </svg>
+      ),
+    },
   ],
 ];
 
 const NO_OP = () => {
-  // Intentionally a no-op: UI-2 formatting toolbar buttons are visual placeholders only.
+  // Intentionally a no-op: UI-2/UI-3 formatting toolbar buttons are visual placeholders only.
 };
 
 export const Toolbar: React.FC = () => {
@@ -60,10 +175,10 @@ export const Toolbar: React.FC = () => {
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: '6px',
+        gap: '4px',
         padding: '4px 12px',
-        backgroundColor: '#f8fafc',
-        borderBottom: '1px solid #e2e8f0',
+        backgroundColor: '#f0f4f9',
+        borderBottom: '1px solid #dadce0',
         flexShrink: 0,
         minHeight: '34px',
         boxSizing: 'border-box',
@@ -77,8 +192,8 @@ export const Toolbar: React.FC = () => {
               style={{
                 width: '1px',
                 height: '18px',
-                backgroundColor: '#cbd5e1',
-                marginInline: '2px',
+                backgroundColor: '#dadce0',
+                marginInline: '4px',
               }}
             />
           )}
@@ -91,20 +206,20 @@ export const Toolbar: React.FC = () => {
                 aria-disabled="true"
                 onClick={NO_OP}
                 style={{
-                  minWidth: '28px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '26px',
                   height: '24px',
-                  padding: '0 6px',
+                  padding: 0,
                   border: '1px solid transparent',
                   borderRadius: '4px',
                   backgroundColor: 'transparent',
-                  color: '#475569',
-                  fontSize: '12px',
-                  lineHeight: '22px',
+                  color: '#444746',
                   cursor: 'default',
-                  ...action.textStyle,
                 }}
               >
-                {action.label}
+                {action.icon}
               </button>
             ))}
           </div>
@@ -120,12 +235,12 @@ export const Toolbar: React.FC = () => {
           marginLeft: 'auto',
           height: '24px',
           padding: '0 10px',
-          border: '1px solid #334155',
+          border: historyMode ? '1px solid #1a73e8' : '1px solid #dadce0',
           borderRadius: '4px',
-          backgroundColor: historyMode ? '#dbeafe' : '#1e293b',
-          color: historyMode ? '#1d4ed8' : '#ffffff',
+          backgroundColor: historyMode ? '#e8f0fe' : '#ffffff',
+          color: historyMode ? '#1967d2' : '#1f2937',
           fontSize: '12px',
-          fontWeight: 600,
+          fontWeight: 500,
           lineHeight: '22px',
           cursor: 'pointer',
           whiteSpace: 'nowrap',

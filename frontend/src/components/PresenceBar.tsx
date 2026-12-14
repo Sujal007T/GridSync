@@ -24,7 +24,7 @@ export const PresenceBar: React.FC = () => {
         flexWrap: 'wrap',
       }}
     >
-      <span style={{ fontSize: '0.85em', color: '#555' }}>
+      <span style={{ fontSize: '12px', color: '#5f6368' }}>
         Online ({users.length}):
       </span>
       {users.map((user) => {
@@ -38,14 +38,14 @@ export const PresenceBar: React.FC = () => {
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '4px',
+              gap: '5px',
               padding: '2px 8px',
               borderRadius: '999px',
-              fontSize: '0.78em',
+              fontSize: '11.5px',
               fontWeight: 600,
-              backgroundColor: '#f5f7fa',
-              border: `2px solid ${user.color}`,
-              color: '#222',
+              backgroundColor: '#f8fafc',
+              border: `1.5px solid ${user.color}`,
+              color: '#1f2937',
             }}
           >
             <span
