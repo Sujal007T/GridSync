@@ -70,17 +70,9 @@ export const HistoryPanel: React.FC = () => {
     }
   };
 
+  // Launch control now lives in Toolbar.tsx so it never overlaps the sticky grid headers.
   if (!historyMode) {
-    return (
-      <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 10 }}>
-        <button 
-          onClick={() => setHistoryMode(true)}
-          style={{ padding: '8px 12px', background: '#333', color: 'white', borderRadius: '4px', cursor: 'pointer', border: 'none' }}
-        >
-          View History
-        </button>
-      </div>
-    );
+    return null;
   }
 
   return (
