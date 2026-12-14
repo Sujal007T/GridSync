@@ -1,8 +1,10 @@
 # GridSync
 
-Real-time collaborative spreadsheet engine built from first principles with a Java 21 / Spring Boot 4.1.0 backend and a React + TypeScript frontend. Implements a Hybrid Logical Clock (HLC) + Last-Write-Wins (LWW) Register CRDT, fractional indexing, IndexedDB offline queuing, point-in-time history replay, ephemeral Redis-backed presence, and two-node horizontal scaling behind Nginx.
+Real-time collaborative spreadsheet engine built from first principles with a Java 21 / Spring Boot 4.1.0 backend and a React + TypeScript frontend. Implements a Google Sheets-style spreadsheet interface (sticky `A1` row/column headers, formatting toolbar shell, and CRDT-synced formula bar over a virtualized grid), a Hybrid Logical Clock (HLC) + Last-Write-Wins (LWW) Register CRDT, fractional indexing, IndexedDB offline queuing, point-in-time history replay, ephemeral Redis-backed presence, and two-node horizontal scaling behind Nginx.
 
 ![Two-Tab Concurrent Editing Demo](docs/demo-concurrent-edit.gif)
+
+*Two live browser tabs connected via Vite/Nginx to the two-node Spring Boot + Redis Pub/Sub stack, demonstrating formula-bar and inline cell edits, active `A1` headers, remote cursor overlays, and real-time CRDT convergence.*
 
 ---
 
@@ -24,6 +26,7 @@ flowchart LR
 ```
 
 ### Key Subsystems
+- **Spreadsheet Interface (`Toolbar`, `FormulaBar`, `HandRolledGrid` / `ReactWindowGrid`)**: Light-theme Google Sheets-style workspace featuring sticky scroll-synced `A1` column/row headers with active green selection highlights, an SVG formatting toolbar shell, and a divided `fx` formula bar sharing the exact optimistic CRDT commit path (`commitCellDraft`) with inline cell editing (`Cell.tsx`) over a virtualized 10k-row grid.
 - **CRDT Convergence (`HybridLogicalClock` + `CrdtMerger`)**: Identical LWW-Register + HLC tiebreaking (case-normalized lexicographic UUID comparison) across Java and TypeScript, verified with a shared cross-language conformance fixture ([test-fixtures/crdt-conformance.json](test-fixtures/crdt-conformance.json)).
 - **Fractional Indexing (`PositionKey`)**: Base-62 string midpoints with single-character random tiebreakers for collision-free row/column insertion without `O(n)` renumbering.
 - **Durable Storage & Idempotency**: Atomic `INSERT ... ON CONFLICT DO NOTHING` on `(sheet_id, op_id)` in `op_log`, plus `INSERT ... ON CONFLICT` / `SELECT ... FOR UPDATE` merge in `grid_state` ([V2__persistence.sql](backend/src/main/resources/db/migration/V2__persistence.sql)).
