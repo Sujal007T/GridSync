@@ -30,6 +30,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -116,6 +117,64 @@ public class SecurityHardeningIntegrationTest {
             }
         });
         return events;
+    }
+
+    private BlockingQueue<Op> subscribeOps(StompSession session, UUID sheetId) {
+        BlockingQueue<Op> ops = new LinkedBlockingQueue<>();
+        session.subscribe("/topic/sheet/" + sheetId, new StompFrameHandler() {
+            @Override
+            public Type getPayloadType(StompHeaders headers) {
+                return Op.class;
+            }
+
+            @Override
+            public void handleFrame(StompHeaders headers, Object payload) {
+                if (payload instanceof Op op) {
+                    ops.add(op);
+                }
+            }
+        });
+        return ops;
+    }
+
+    private <T> long awaitFloodOutcomes(
+            BlockingQueue<T> acceptedQueue,
+            BlockingQueue<Map<String, String>> errorQueue,
+            int expectedTotal,
+            List<T> acceptedOut,
+            List<Map<String, String>> errorsOut,
+            long timeoutSeconds) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
+        while (acceptedOut.size() + errorsOut.size() < expectedTotal && System.nanoTime() < deadline) {
+            acceptedQueue.drainTo(acceptedOut);
+            errorQueue.drainTo(errorsOut);
+            if (acceptedOut.size() + errorsOut.size() >= expectedTotal) {
+                break;
+            }
+            Map<String, String> err = errorQueue.poll(10, TimeUnit.MILLISECONDS);
+            if (err != null) {
+                errorsOut.add(err);
+            }
+            T accepted = acceptedQueue.poll();
+            if (accepted != null) {
+                acceptedOut.add(accepted);
+            }
+        }
+        acceptedQueue.drainTo(acceptedOut);
+        errorQueue.drainTo(errorsOut);
+        return System.nanoTime();
+    }
+
+    private Op awaitOpById(BlockingQueue<Op> queue, UUID expectedOpId, long timeoutSeconds) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
+        while (System.nanoTime() < deadline) {
+            long remainingMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+            Op next = queue.poll(Math.max(10, Math.min(remainingMs, 100)), TimeUnit.MILLISECONDS);
+            if (next != null && expectedOpId.equals(next.opId())) {
+                return next;
+            }
+        }
+        return null;
     }
 
     @Test
@@ -225,28 +284,38 @@ public class SecurityHardeningIntegrationTest {
 
         BlockingQueue<Map<String, String>> errorsA = subscribeErrors(sessionA);
         BlockingQueue<PresenceEvent> presenceEventsA = subscribePresence(sessionA, sheetId);
+        BlockingQueue<Op> sheetOpsA = subscribeOps(sessionA, sheetId);
         Thread.sleep(300);
 
-        // 1. Flood /app/sheet/{sheetId}/op with 15 rapid ops (default capacity = 10)
+        // 1. Flood /app/sheet/{sheetId}/op with 20 rapid ops (default capacity = 10, refill = 5/s)
+        int opFloodCount = 20;
         UUID rowId = UUID.randomUUID();
         UUID colId = UUID.randomUUID();
-        for (int i = 0; i < 15; i++) {
+        long opFloodStartNanos = System.nanoTime();
+        for (int i = 0; i < opFloodCount; i++) {
             HybridLogicalClock hlc = HybridLogicalClock.now(userA, Clock.systemUTC());
             String payload = String.format("{\"rowId\":\"%s\",\"colId\":\"%s\",\"value\":\"op-%d\"}", rowId, colId, i);
             sessionA.send("/app/sheet/" + sheetId + "/op", new Op(sheetId, UUID.randomUUID(), "CELL_SET", payload, hlc));
         }
 
-        Map<String, String> opRateError = errorsA.poll(5, TimeUnit.SECONDS);
-        assertNotNull(opRateError, "Expected rate-limit error frame when flooding op channel");
-        assertTrue(opRateError.get("error").contains("Rate limit exceeded on op channel"),
-                "Unexpected op rate error: " + opRateError);
-        // Drain remaining rate-limit notifications cleanly
-        Thread.sleep(300);
-        errorsA.clear();
+        List<Op> acceptedOps = new ArrayList<>();
+        List<Map<String, String>> opErrors = new ArrayList<>();
+        long opFloodEndNanos = awaitFloodOutcomes(sheetOpsA, errorsA, opFloodCount, acceptedOps, opErrors, 5);
+        long maxAllowedOps = 10L + Math.floorDiv(Math.max(0L, opFloodEndNanos - opFloodStartNanos) * 5L, 1_000_000_000L);
+
+        assertEquals(opFloodCount, acceptedOps.size() + opErrors.size(),
+                "Every flooded op must either broadcast or produce a rate-limit error frame");
+        assertFalse(opErrors.isEmpty(), "Expected rate-limit error frame when flooding op channel");
+        assertTrue(opErrors.stream().allMatch(err -> err.get("error").contains("Rate limit exceeded on op channel")),
+                "Unexpected op rate errors: " + opErrors);
+        assertTrue(acceptedOps.size() < opFloodCount,
+                "Op flood must be capped below total sent frames (" + opFloodCount + "); received " + acceptedOps.size());
+        assertTrue(acceptedOps.size() <= maxAllowedOps,
+                "Bucket4j op cap (capacity=10, refill=5/s) exceeded allowed bound " + maxAllowedOps + "; got " + acceptedOps.size());
 
         int persistedCountAfterOpFlood = opLogRepository.findBySheetIdAndSeqGreaterThanOrderBySeqAsc(sheetId, 0L).size();
-        assertTrue(persistedCountAfterOpFlood <= 10,
-                "Bucket4j op cap (10) must drop excess flooded ops before hitting DB; got " + persistedCountAfterOpFlood);
+        assertEquals(acceptedOps.size(), persistedCountAfterOpFlood,
+                "Bucket4j op cap must drop excess flooded ops before hitting DB; persisted=" + persistedCountAfterOpFlood);
 
         // 2. Presence bucket on the SAME connection is isolated and still succeeds
         sessionA.send("/app/sheet/" + sheetId + "/presence", new PresenceUpdate(PresenceType.JOIN, null, null));
@@ -257,26 +326,39 @@ public class SecurityHardeningIntegrationTest {
         // 3. Separate connection (userB) is unaffected and can still submit ops
         HybridLogicalClock hlcB = HybridLogicalClock.now(userB, Clock.systemUTC());
         String payloadB = String.format("{\"rowId\":\"%s\",\"colId\":\"%s\",\"value\":\"from-B\"}", rowId, colId);
-        sessionB.send("/app/sheet/" + sheetId + "/op", new Op(sheetId, UUID.randomUUID(), "CELL_SET", payloadB, hlcB));
-        Thread.sleep(300);
+        Op opB = new Op(sheetId, UUID.randomUUID(), "CELL_SET", payloadB, hlcB);
+        sessionB.send("/app/sheet/" + sheetId + "/op", opB);
+        assertNotNull(awaitOpById(sheetOpsA, opB.opId(), 5),
+                "Separate connection B op must broadcast and persist unaffected by A's rate limits");
         assertEquals(persistedCountAfterOpFlood + 1,
                 opLogRepository.findBySheetIdAndSeqGreaterThanOrderBySeqAsc(sheetId, 0L).size());
 
-        // 4. Flood /app/sheet/{sheetId}/presence with 30 rapid updates (default capacity = 20)
+        // 4. Flood /app/sheet/{sheetId}/presence with 60 rapid updates (default capacity = 20, refill = 20/s)
         presenceEventsA.clear();
-        for (int i = 0; i < 30; i++) {
+        int presenceFloodCount = 60;
+        long presenceFloodStartNanos = System.nanoTime();
+        for (int i = 0; i < presenceFloodCount; i++) {
             sessionA.send("/app/sheet/" + sheetId + "/presence",
                     new PresenceUpdate(PresenceType.CURSOR, "r" + i, "c" + i));
         }
 
-        Map<String, String> presenceRateError = errorsA.poll(5, TimeUnit.SECONDS);
-        assertNotNull(presenceRateError, "Expected rate-limit error frame when flooding presence channel");
-        assertTrue(presenceRateError.get("error").contains("Rate limit exceeded on presence channel"),
-                "Unexpected presence rate error: " + presenceRateError);
+        List<PresenceEvent> acceptedPresence = new ArrayList<>();
+        List<Map<String, String>> presenceErrors = new ArrayList<>();
+        long presenceFloodEndNanos = awaitFloodOutcomes(
+                presenceEventsA, errorsA, presenceFloodCount, acceptedPresence, presenceErrors, 5);
+        long maxAllowedPresence = 20L
+                + Math.floorDiv(Math.max(0L, presenceFloodEndNanos - presenceFloodStartNanos) * 20L, 1_000_000_000L);
 
-        Thread.sleep(300);
-        assertTrue(presenceEventsA.size() <= 20,
-                "Bucket4j presence cap (20) must cap flooded presence broadcasts; received " + presenceEventsA.size());
+        assertEquals(presenceFloodCount, acceptedPresence.size() + presenceErrors.size(),
+                "Every flooded presence update must either broadcast or produce a rate-limit error frame");
+        assertFalse(presenceErrors.isEmpty(), "Expected rate-limit error frame when flooding presence channel");
+        assertTrue(presenceErrors.stream().allMatch(err -> err.get("error").contains("Rate limit exceeded on presence channel")),
+                "Unexpected presence rate errors: " + presenceErrors);
+        assertTrue(acceptedPresence.size() < presenceFloodCount,
+                "Presence flood must be capped below total sent frames (" + presenceFloodCount + "); received " + acceptedPresence.size());
+        assertTrue(acceptedPresence.size() <= maxAllowedPresence,
+                "Bucket4j presence cap (capacity=20, refill=20/s) exceeded allowed bound " + maxAllowedPresence
+                        + "; received " + acceptedPresence.size());
 
         sessionA.disconnect();
         sessionB.disconnect();
