@@ -64,7 +64,7 @@ public class SheetAccessInterceptor implements ChannelInterceptor {
                                         "traceId", traceId
                                 )
                         );
-                        throw new IllegalArgumentException("User does not have access to this sheet");
+                        return null;
                     }
                 }
             }

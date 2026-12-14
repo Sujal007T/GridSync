@@ -140,6 +140,7 @@ export const Cell: React.FC<CellProps> = ({ rowId, colId, style }) => {
         boxSizing: 'border-box',
         padding: '2px',
         backgroundColor: isOptimistic ? '#ffffe0' : '#fff',
+        color: '#111827',
         outline: isFocused && !isEditing
           ? '2px solid #1a73e8'
           : primaryRemote
