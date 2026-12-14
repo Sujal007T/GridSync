@@ -1,6 +1,7 @@
 package com.gridsync.presence;
 
 import com.gridsync.security.JwtAuthInterceptor;
+import com.gridsync.security.SheetMembershipGuard;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.messaging.handler.annotation.MessageMapping;
@@ -15,10 +16,15 @@ public class PresenceWebSocketController {
 
     private final PresenceService presenceService;
     private final PresenceSessionRegistry sessionRegistry;
+    private final SheetMembershipGuard membershipGuard;
 
-    public PresenceWebSocketController(PresenceService presenceService, PresenceSessionRegistry sessionRegistry) {
+    public PresenceWebSocketController(
+            PresenceService presenceService,
+            PresenceSessionRegistry sessionRegistry,
+            SheetMembershipGuard membershipGuard) {
         this.presenceService = presenceService;
         this.sessionRegistry = sessionRegistry;
+        this.membershipGuard = membershipGuard;
     }
 
     @MessageMapping("/sheet/{sheetId}/presence")
@@ -30,6 +36,7 @@ public class PresenceWebSocketController {
         if (!(principal instanceof JwtAuthInterceptor.UserPrincipal userPrincipal)) {
             throw new IllegalArgumentException("User not authenticated");
         }
+        membershipGuard.requireMember(sheetId, userPrincipal.getUserId());
         if (update != null && update.type() != PresenceType.LEAVE) {
             sessionRegistry.register(sessionId, sheetId, userPrincipal.getUserId());
         }

@@ -183,19 +183,37 @@ public class WebSocketIntegrationTest {
             }
         });
 
-        // Wait a tiny bit for subscription to activate
-        Thread.sleep(500);
-
         UUID sheetId = UUID.randomUUID();
         // Grant access
         SheetMemberEntity access = sheetMemberRepository.save(new SheetMemberEntity(sheetId, userId));
+
+        BlockingQueue<Op> broadcastQueue = new LinkedBlockingQueue<>();
+        session.subscribe("/topic/sheet/" + sheetId, new StompSessionHandlerAdapter() {
+            @Override
+            public Type getPayloadType(StompHeaders headers) {
+                return Op.class;
+            }
+
+            @Override
+            public void handleFrame(StompHeaders headers, Object payload) {
+                if (payload instanceof Op op) {
+                    broadcastQueue.offer(op);
+                }
+            }
+        });
+
+        // Wait a tiny bit for subscriptions (/user/queue/errors and /topic/sheet/{sheetId}) to activate
+        Thread.sleep(500);
 
         HybridLogicalClock hlc = HybridLogicalClock.now(UUID.randomUUID(), Clock.systemUTC());
         String payload1 = String.format("{\"rowId\":\"%s\", \"colId\":\"%s\", \"value\":\"test1\"}", UUID.randomUUID(), UUID.randomUUID());
         Op op1 = new Op(sheetId, UUID.randomUUID(), "CELL_SET", payload1, hlc);
 
-        // First message should succeed
+        // First message must finish processing before we revoke access in Postgres
         session.send("/app/sheet/" + sheetId + "/op", op1);
+        Op broadcastOp1 = broadcastQueue.poll(5, TimeUnit.SECONDS);
+        assertNotNull(broadcastOp1, "First op should be processed and broadcast before revoking access");
+        assertEquals(op1.opId(), broadcastOp1.opId(), "Broadcast should match op1");
         
         // Revoke access mid-session
         sheetMemberRepository.delete(access);

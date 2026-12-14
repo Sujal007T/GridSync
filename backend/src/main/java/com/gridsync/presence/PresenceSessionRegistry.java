@@ -45,4 +45,8 @@ public class PresenceSessionRegistry {
         }
         return fullyDisconnected;
     }
+
+    public boolean isEmpty() {
+        return sessionRegistrations.isEmpty();
+    }
 }

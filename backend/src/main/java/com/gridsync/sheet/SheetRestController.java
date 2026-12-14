@@ -2,8 +2,7 @@ package com.gridsync.sheet;
 
 import com.gridsync.persistence.OpLogDto;
 import com.gridsync.persistence.OpLogRepository;
-import com.gridsync.security.JwtService;
-import com.gridsync.security.SheetMemberRepository;
+import com.gridsync.security.SheetMembershipGuard;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -23,17 +22,14 @@ import java.util.UUID;
 public class SheetRestController {
 
     private final OpLogRepository opLogRepository;
-    private final JwtService jwtService;
-    private final SheetMemberRepository sheetMemberRepository;
+    private final SheetMembershipGuard membershipGuard;
     private final com.gridsync.history.ReplayService replayService;
 
     public SheetRestController(OpLogRepository opLogRepository,
-                                JwtService jwtService,
-                                SheetMemberRepository sheetMemberRepository,
+                                SheetMembershipGuard membershipGuard,
                                 com.gridsync.history.ReplayService replayService) {
         this.opLogRepository = opLogRepository;
-        this.jwtService = jwtService;
-        this.sheetMemberRepository = sheetMemberRepository;
+        this.membershipGuard = membershipGuard;
         this.replayService = replayService;
     }
 
@@ -54,19 +50,10 @@ public class SheetRestController {
             @RequestParam(name = "sinceSeq", defaultValue = "0") long sinceSeq,
             @RequestHeader(name = "Authorization", required = false) String authHeader) {
 
-        // --- Auth: same pattern as SheetAccessInterceptor ---
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        HttpStatus rejection = membershipGuard.checkRestAccess(sheetId, authHeader);
+        if (rejection != null) {
+            return ResponseEntity.status(rejection).build();
         }
-        String token = authHeader.substring(7);
-        UUID userId = jwtService.validateTokenAndGetUserId(token);
-        if (userId == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        if (!sheetMemberRepository.existsBySheetIdAndUserId(sheetId, userId)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        // --- End auth ---
 
         List<OpLogDto> ops = opLogRepository
                 .findBySheetIdAndSeqGreaterThanOrderBySeqAsc(sheetId, sinceSeq)
@@ -81,8 +68,9 @@ public class SheetRestController {
             @PathVariable UUID sheetId,
             @RequestHeader(name = "Authorization", required = false) String authHeader) {
         
-        if (!isAuthorized(sheetId, authHeader)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build(); // Generic forbidden for simplicity
+        HttpStatus rejection = membershipGuard.checkRestAccess(sheetId, authHeader);
+        if (rejection != null) {
+            return ResponseEntity.status(rejection).build();
         }
 
         List<Long> timestamps = opLogRepository
@@ -98,19 +86,12 @@ public class SheetRestController {
             @RequestParam(name = "at") long targetTimestamp,
             @RequestHeader(name = "Authorization", required = false) String authHeader) {
         
-        if (!isAuthorized(sheetId, authHeader)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        HttpStatus rejection = membershipGuard.checkRestAccess(sheetId, authHeader);
+        if (rejection != null) {
+            return ResponseEntity.status(rejection).build();
         }
 
         List<com.gridsync.persistence.GridStateEntity> rebuiltState = replayService.rebuildState(sheetId, targetTimestamp);
         return ResponseEntity.ok(rebuiltState);
-    }
-
-    private boolean isAuthorized(UUID sheetId, String authHeader) {
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) return false;
-        String token = authHeader.substring(7);
-        UUID userId = jwtService.validateTokenAndGetUserId(token);
-        if (userId == null) return false;
-        return sheetMemberRepository.existsBySheetIdAndUserId(sheetId, userId);
     }
 }
